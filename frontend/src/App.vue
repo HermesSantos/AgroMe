@@ -44,6 +44,12 @@ async function send(text = question.value) {
   }
 }
 
+function parseSource(raw: string): { label: string; url?: string } {
+  const m = raw.match(/^(.*?)\s*\((https?:\/\/[^)]+)\)\s*$/)
+  if (m) return { label: m[1].trim(), url: m[2] }
+  return { label: raw }
+}
+
 async function scrollDown() {
   await nextTick()
   listEl.value?.scrollTo({ top: listEl.value.scrollHeight, behavior: 'smooth' })
@@ -86,7 +92,17 @@ async function scrollDown() {
           <strong>Fontes</strong>
           <ul>
             <li v-for="s in m.sources" :key="s.title">
-              {{ s.title }} <span>— {{ s.source }}</span>
+              {{ s.title }}
+              <span>
+                —
+                <a
+                  v-if="parseSource(s.source).url"
+                  :href="parseSource(s.source).url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ parseSource(s.source).label }}</a>
+                <template v-else>{{ s.source }}</template>
+              </span>
             </li>
           </ul>
         </div>
