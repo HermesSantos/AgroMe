@@ -1,5 +1,5 @@
-# Como pagar com Pix
+# Como pagar com Pix Cobrança
 
-Fonte: Central de ajuda pública simulada – CobraJá Pagamentos (exemplo fictício)
+Fonte: Banco Central do Brasil – Pix Cobrança (https://www.bcb.gov.br/estabilidadefinanceira/pix-cobranca)
 
-No portal ou no boleto há um QR Code Pix e um código copia e cola. Basta abrir o aplicativo do seu banco, escolher Pix e ler o QR Code ou colar o código. O pagamento por Pix é confirmado em poucos minutos, inclusive à noite, fins de semana e feriados. Confira se o nome do recebedor é CobraJá Pagamentos antes de confirmar.
+O Pix Cobrança permite pagar contas usando um QR Code ou o código Pix Copia e Cola diretamente no aplicativo do seu banco. Ele serve tanto para pagamentos imediatos quanto para cobranças com data de vencimento, podendo incluir juros, multa e descontos de forma semelhante ao boleto. A principal diferença é que o Pix funciona 24 horas por dia, 7 dias por semana (inclusive feriados) e tem liquidação instantânea, sem precisar esperar os até 3 dias úteis de compensação do boleto.

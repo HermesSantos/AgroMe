@@ -1,5 +1,5 @@
 # Como funciona a classificação dos grãos
 
-Fonte: Manual público simulado do produtor – Cooperativa Grão Forte (exemplo fictício)
+Fonte: Conab – Classificação e Controle de Qualidade (https://www.gov.br/conab/pt-br/acesso-a-informacao/institucional/fiscalizacao/classificacao-e-controle-de-qualidade)
 
-Na chegada, uma amostra é retirada de vários pontos da carga com calador automático. O laboratório mede umidade, impureza, grãos avariados, quebrados e esverdeados, seguindo os padrões oficiais de classificação vegetal. O resultado sai em cerca de 15 minutos e fica disponível no aplicativo e no romaneio de entrada. O produtor pode acompanhar a classificação presencialmente.
+Na recepção dos grãos, é feita uma amostragem representativa da carga para determinar o teor de umidade, o percentual de impurezas e matérias estranhas e os defeitos dos grãos (como quebrados e avariados). A classificação vegetal segue os padrões oficiais definidos pela Lei nº 9.972/2000 e pelos regulamentos técnicos do MAPA, permitindo enquadrar o produto em tipos comerciais ou fora de tipo. A pré-amostragem na chegada ajuda a definir o local de descarga ou a necessidade de limpeza e secagem antes da armazenagem.

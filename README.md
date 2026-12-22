@@ -2,9 +2,9 @@
 
 Chat web de IA que responde dúvidas de clientes usando RAG (busca + geração) sobre uma base de documentos, com a base trocável por empresa: **agro**, **lojista** e **cobrança**.
 
-> **Aviso: prova de conceito com dados públicos simulados.**
-> Todos os documentos em `docs/` foram escritos para esta demo. Empresas, valores, prazos e telefones são fictícios.
-> Não há nenhum dado interno, confidencial ou real de empresa alguma.
+> **Aviso: prova de conceito com dados públicos.**
+> Quatro trechos usam fontes públicas reais com link oficial (Conab em `docs/agro/` e Banco Central do Brasil em `docs/cobrança/`). Os demais documentos em `docs/` são simulados para esta demo (empresas, valores, prazos e telefones fictícios).
+> Não há nenhum dado interno, confidencial ou privado de empresa alguma.
 
 ## Como rodar (um comando)
 
