@@ -1,4 +1,4 @@
-module assistenterag
+module agrome
 
 go 1.25.0
 

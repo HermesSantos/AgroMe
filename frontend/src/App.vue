@@ -60,7 +60,7 @@ async function scrollDown() {
   <div class="app">
     <header>
       <div>
-        <h1>AssistenteRAG</h1>
+        <h1>AgroMe</h1>
         <p class="subtitle">{{ base.company }}</p>
       </div>
       <span class="badge">protótipo com dados públicos</span>

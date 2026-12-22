@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"assistenterag/internal/openai"
-	"assistenterag/internal/store"
+	"agrome/internal/openai"
+	"agrome/internal/store"
 )
 
 func main() {

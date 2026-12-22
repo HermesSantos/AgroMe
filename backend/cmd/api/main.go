@@ -15,8 +15,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"assistenterag/internal/openai"
-	"assistenterag/internal/store"
+	"agrome/internal/openai"
+	"agrome/internal/store"
 )
 
 const defaultChannel = "canal oficial de atendimento da empresa"
@@ -28,7 +28,7 @@ var supportChannels = map[string]string{
 	"cobranca": "portal de pagamentos, em Atendimento, ou WhatsApp (11) 90000-0003",
 }
 
-const systemPrompt = `Você é o AssistenteRAG, um atendente que tira dúvidas de clientes.
+const systemPrompt = `Você é o AgroMe, um atendente que tira dúvidas de clientes.
 Regras:
 - Responda SOMENTE com base nos trechos fornecidos. Não use conhecimento externo.
 - Escreva em português simples, frases curtas, no máximo 5 frases.

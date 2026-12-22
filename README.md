@@ -1,4 +1,4 @@
-# AssistenteRAG
+# AgroMe
 
 Chat web de IA que responde dúvidas de clientes usando RAG (busca + geração) sobre uma base de documentos, com a base trocável por empresa: **agro**, **lojista** e **cobrança**.
 
