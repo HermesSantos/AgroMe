@@ -1,11 +1,14 @@
-// Package store keeps document chunks and their embeddings in Postgres + pgvector.
+// Package store keeps document chunks, their embeddings and base metadata in Postgres + pgvector.
 package store
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -14,6 +17,16 @@ type Chunk struct {
 	Source    string
 	Content   string
 	Embedding []float32
+}
+
+// BaseInfo describes a knowledge base: how it is shown in the UI and where to send
+// the customer when the documents do not have the answer.
+type BaseInfo struct {
+	ID          string   `json:"id"`
+	Label       string   `json:"label"`
+	Company     string   `json:"company"`
+	Channel     string   `json:"channel"`
+	Suggestions []string `json:"suggestions"`
 }
 
 type Store struct {
@@ -34,7 +47,7 @@ func New(ctx context.Context, url string) (*Store, error) {
 
 func (s *Store) Close() { s.db.Close() }
 
-// EnsureSchema creates the chunks table. The embedding column has no fixed size, so the
+// EnsureSchema creates the tables. The embedding column has no fixed size, so the
 // same schema works with any embedding model (1536 dims for OpenAI text-embedding-3-small,
 // 3072 for Gemini gemini-embedding-001). The ALTER migrates tables created with vector(1536).
 func (s *Store) EnsureSchema(ctx context.Context) error {
@@ -50,30 +63,94 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 		);
 		ALTER TABLE chunks ALTER COLUMN embedding TYPE vector;
 		CREATE INDEX IF NOT EXISTS chunks_base_idx ON chunks (base);
+		CREATE TABLE IF NOT EXISTS bases (
+			id          text PRIMARY KEY,
+			label       text NOT NULL,
+			company     text NOT NULL DEFAULT '',
+			channel     text NOT NULL,
+			suggestions jsonb NOT NULL DEFAULT '[]'
+		);
 	`)
 	return err
 }
 
-// ReplaceBase deletes every chunk of a base and inserts the new ones atomically.
-func (s *Store) ReplaceBase(ctx context.Context, base string, chunks []Chunk) error {
+// ReplaceBase replaces every chunk of a base and its metadata in one transaction.
+func (s *Store) ReplaceBase(ctx context.Context, info BaseInfo, chunks []Chunk) error {
+	suggestions, err := json.Marshal(info.Suggestions)
+	if err != nil {
+		return err
+	}
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE base = $1`, base); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE base = $1`, info.ID); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO bases (id, label, company, channel, suggestions) VALUES ($1, $2, $3, $4, $5::jsonb)
+		ON CONFLICT (id) DO UPDATE SET
+			label = EXCLUDED.label,
+			company = EXCLUDED.company,
+			channel = EXCLUDED.channel,
+			suggestions = EXCLUDED.suggestions`,
+		info.ID, info.Label, info.Company, info.Channel, string(suggestions))
+	if err != nil {
 		return err
 	}
 	for _, c := range chunks {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO chunks (base, title, source, content, embedding) VALUES ($1, $2, $3, $4, $5::vector)`,
-			base, c.Title, c.Source, c.Content, VectorLiteral(c.Embedding))
+			info.ID, c.Title, c.Source, c.Content, VectorLiteral(c.Embedding))
 		if err != nil {
 			return err
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// GetBase returns the metadata of a base. found is false when the base was never ingested.
+func (s *Store) GetBase(ctx context.Context, id string) (info BaseInfo, found bool, err error) {
+	var suggestions []byte
+	err = s.db.QueryRow(ctx,
+		`SELECT id, label, company, channel, suggestions FROM bases WHERE id = $1`, id,
+	).Scan(&info.ID, &info.Label, &info.Company, &info.Channel, &suggestions)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BaseInfo{}, false, nil
+	}
+	if err != nil {
+		return BaseInfo{}, false, err
+	}
+	if err := json.Unmarshal(suggestions, &info.Suggestions); err != nil {
+		return BaseInfo{}, false, err
+	}
+	return info, true, nil
+}
+
+// ListBases returns every ingested base, ordered by id.
+func (s *Store) ListBases(ctx context.Context) ([]BaseInfo, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, label, company, channel, suggestions FROM bases ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []BaseInfo{}
+	for rows.Next() {
+		var info BaseInfo
+		var suggestions []byte
+		if err := rows.Scan(&info.ID, &info.Label, &info.Company, &info.Channel, &suggestions); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(suggestions, &info.Suggestions); err != nil {
+			return nil, err
+		}
+		out = append(out, info)
+	}
+	return out, rows.Err()
 }
 
 // Search returns the chunks closest to the query embedding (cosine distance).

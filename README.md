@@ -56,7 +56,20 @@ Trocar a empresa é só rodar a ingestão de outra pasta, sem mudar código:
 go run ./cmd/ingest -dir ../docs/minha-empresa
 ```
 
-A ingestão substitui a base inteira numa transação, então pode ser rodada quantas vezes quiser. No Compose, toda pasta em `docs/` é ingerida automaticamente na subida. Para a nova base aparecer no front, adicione-a em `frontend/src/bases.ts` junto com as perguntas sugeridas.
+A ingestão substitui a base inteira numa transação, então pode ser rodada quantas vezes quiser. No Compose, toda pasta em `docs/` é ingerida automaticamente na subida. A nova base aparece sozinha no front: as abas e as perguntas sugeridas vêm do banco, não do código.
+
+Para personalizar a aba, crie um `base.json` na pasta (opcional):
+
+```json
+{
+  "label": "Finanças",
+  "company": "Asaas (dados públicos da Central de Ajuda)",
+  "channel": "Central de Ajuda do Asaas ou chat na plataforma",
+  "suggestions": ["Qual é o prazo de compensação do boleto?", "..."]
+}
+```
+
+Sem `base.json`, a aba usa o nome da pasta e as sugestões são os títulos dos 6 primeiros documentos. Para trocar a base, use `make reset`.
 
 ## Arquitetura em 5 linhas
 

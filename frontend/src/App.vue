@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { ask, type Source } from './api'
-import { bases } from './bases'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { ask, listBases, type Base, type Source } from './api'
 
 interface Message {
   role: 'user' | 'assistant' | 'error'
@@ -9,13 +8,24 @@ interface Message {
   sources?: Source[]
 }
 
-const baseId = ref(bases[0].id)
+const bases = ref<Base[]>([])
+const baseId = ref('')
+const loadError = ref('')
 const question = ref('')
 const messages = ref<Message[]>([])
 const loading = ref(false)
 const listEl = ref<HTMLElement | null>(null)
 
-const base = computed(() => bases.find((b) => b.id === baseId.value)!)
+const base = computed<Base | undefined>(() => bases.value.find((b) => b.id === baseId.value))
+
+onMounted(async () => {
+  try {
+    bases.value = await listBases()
+    baseId.value = bases.value[0]?.id ?? ''
+  } catch (e) {
+    loadError.value = (e as Error).message
+  }
+})
 
 function selectBase(id: string) {
   if (loading.value || id === baseId.value) return
@@ -26,7 +36,7 @@ function selectBase(id: string) {
 
 async function send(text = question.value) {
   const q = text.trim()
-  if (!q || loading.value) return
+  if (!q || loading.value || !baseId.value) return
   const history = messages.value
     .filter((m): m is Message & { role: 'user' | 'assistant' } => m.role !== 'error')
     .slice(-6)
@@ -65,7 +75,7 @@ async function scrollDown() {
     <header>
       <div>
         <h1>AgroMe</h1>
-        <p class="subtitle">{{ base.company }}</p>
+        <p class="subtitle">{{ base?.company }}</p>
       </div>
       <span class="badge">protótipo com dados públicos</span>
     </header>
@@ -84,9 +94,15 @@ async function scrollDown() {
 
     <main ref="listEl" class="messages">
       <div v-if="messages.length === 0" class="empty">
-        <p>Pergunte algo ou escolha uma sugestão:</p>
+        <p>
+          {{
+            bases.length
+              ? 'Pergunte algo ou escolha uma sugestão:'
+              : loadError || 'Nenhuma base encontrada. Coloque uma pasta em docs/ e rode make reset.'
+          }}
+        </p>
         <div class="suggestions">
-          <button v-for="s in base.suggestions" :key="s" @click="send(s)">{{ s }}</button>
+          <button v-for="s in base?.suggestions || []" :key="s" @click="send(s)">{{ s }}</button>
         </div>
       </div>
 
@@ -116,12 +132,12 @@ async function scrollDown() {
     </main>
 
     <div v-if="messages.length > 0" class="chips">
-      <button v-for="s in base.suggestions" :key="s" :disabled="loading" @click="send(s)">{{ s }}</button>
+      <button v-for="s in base?.suggestions || []" :key="s" :disabled="loading" @click="send(s)">{{ s }}</button>
     </div>
 
     <form class="composer" @submit.prevent="send()">
-      <input v-model="question" :disabled="loading" placeholder="Digite sua dúvida…" autofocus />
-      <button type="submit" :disabled="loading || !question.trim()">Enviar</button>
+      <input v-model="question" :disabled="loading || !bases.length" placeholder="Digite sua dúvida…" autofocus />
+      <button type="submit" :disabled="loading || !question.trim() || !bases.length">Enviar</button>
     </form>
   </div>
 </template>

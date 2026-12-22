@@ -1,5 +1,5 @@
-// Command api serves POST /chat: retrieves the 4 closest chunks and asks the model
-// to answer only from them.
+// Command api serves the AgroMe chat API. GET /bases lists the knowledge bases and
+// POST /chat retrieves the 4 closest chunks and asks the model to answer only from them.
 package main
 
 import (
@@ -18,16 +18,6 @@ import (
 	"agrome/internal/openai"
 	"agrome/internal/store"
 )
-
-const defaultChannel = "canal oficial de atendimento da empresa"
-
-// supportChannels tells where to send the customer when the base has no answer.
-var supportChannels = map[string]string{
-	"agro":     "escritório da sua unidade de recebimento ou telefone 0800 000 0001",
-	"lojista":  "chat do aplicativo ou telefone 0800 000 0002",
-	"cobranca": "portal de pagamentos, em Atendimento, ou WhatsApp (11) 90000-0003",
-	"financas": "Central de Ajuda do Asaas (https://central.ajuda.asaas.com) ou chat na plataforma",
-}
 
 const systemPrompt = `Você é o AgroMe, um atendente que tira dúvidas de clientes.
 Regras:
@@ -82,11 +72,22 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger, middleware.Recoverer)
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	r.Get("/bases", s.listBases)
 	r.Post("/chat", s.chat)
 
 	addr := ":" + env("PORT", "8080")
 	log.Printf("API ouvindo em %s", addr)
 	log.Fatal(http.ListenAndServe(addr, r))
+}
+
+// listBases returns the knowledge bases that were ingested from docs/.
+func (s *server) listBases(w http.ResponseWriter, r *http.Request) {
+	bases, err := s.db.ListBases(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, bases)
 }
 
 func (s *server) chat(w http.ResponseWriter, r *http.Request) {
@@ -100,10 +101,6 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "informe a base")
 		return
 	}
-	channel, ok := supportChannels[req.Base]
-	if !ok {
-		channel = defaultChannel
-	}
 	if req.Question == "" {
 		writeError(w, http.StatusBadRequest, "escreva uma pergunta")
 		return
@@ -111,6 +108,16 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
+
+	base, found, err := s.db.GetBase(ctx, req.Base)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !found {
+		writeError(w, http.StatusBadRequest, "base desconhecida")
+		return
+	}
 
 	// Keep only the last 6 messages of history and enrich short follow-up queries for retrieval.
 	history := req.History
@@ -137,7 +144,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	notFound := chatResponse{
-		Answer:  "Não encontrei essa informação na base de documentos. Para ajuda, fale com o atendimento: " + channel + ".",
+		Answer:  "Não encontrei essa informação na base de documentos. Para ajuda, fale com o atendimento: " + base.Channel + ".",
 		Sources: []source{},
 	}
 	if len(chunks) == 0 {
@@ -200,7 +207,7 @@ func uniqueSources(chunks []store.Chunk) []source {
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {
-	log.Printf("erro no /chat: %v", err)
+	log.Printf("erro: %v", err)
 	writeError(w, http.StatusBadGateway, "não consegui responder agora, tente de novo em instantes")
 }
 
