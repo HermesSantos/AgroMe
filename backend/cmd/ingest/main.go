@@ -21,8 +21,8 @@ import (
 	"time"
 	"unicode"
 
-	"agrome/internal/openai"
-	"agrome/internal/store"
+	"contexta/internal/openai"
+	"contexta/internal/store"
 )
 
 const defaultChannel = "canal oficial de atendimento da empresa"

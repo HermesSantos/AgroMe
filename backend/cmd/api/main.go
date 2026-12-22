@@ -1,4 +1,4 @@
-// Command api serves the AgroMe chat API. GET /bases lists the knowledge bases and
+// Command api serves the Contexta chat API. GET /bases lists the knowledge bases and
 // POST /chat retrieves the 4 closest chunks and asks the model to answer only from them.
 package main
 
@@ -15,11 +15,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"agrome/internal/openai"
-	"agrome/internal/store"
+	"contexta/internal/openai"
+	"contexta/internal/store"
 )
 
-const systemPrompt = `Você é o AgroMe, um atendente que tira dúvidas de clientes.
+const systemPrompt = `Você é o Contexta, um atendente que tira dúvidas de clientes.
 Regras:
 - Responda SOMENTE com base nos trechos fornecidos. Não use conhecimento externo.
 - Escreva em português simples, frases curtas, no máximo 5 frases.

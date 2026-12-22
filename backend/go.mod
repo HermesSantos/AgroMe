@@ -1,4 +1,4 @@
-module agrome
+module contexta
 
 go 1.25.0
 
