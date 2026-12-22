@@ -34,7 +34,9 @@ func New(ctx context.Context, url string) (*Store, error) {
 
 func (s *Store) Close() { s.db.Close() }
 
-// EnsureSchema must match the embedding model dimension (1536 for text-embedding-3-small).
+// EnsureSchema creates the chunks table. The embedding column has no fixed size, so the
+// same schema works with any embedding model (1536 dims for OpenAI text-embedding-3-small,
+// 3072 for Gemini gemini-embedding-001). The ALTER migrates tables created with vector(1536).
 func (s *Store) EnsureSchema(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 		CREATE EXTENSION IF NOT EXISTS vector;
@@ -44,8 +46,9 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 			title     text NOT NULL,
 			source    text NOT NULL,
 			content   text NOT NULL,
-			embedding vector(1536) NOT NULL
+			embedding vector NOT NULL
 		);
+		ALTER TABLE chunks ALTER COLUMN embedding TYPE vector;
 		CREATE INDEX IF NOT EXISTS chunks_base_idx ON chunks (base);
 	`)
 	return err
