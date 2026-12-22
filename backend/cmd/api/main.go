@@ -26,6 +26,7 @@ var supportChannels = map[string]string{
 	"agro":     "escritório da sua unidade de recebimento ou telefone 0800 000 0001",
 	"lojista":  "chat do aplicativo ou telefone 0800 000 0002",
 	"cobranca": "portal de pagamentos, em Atendimento, ou WhatsApp (11) 90000-0003",
+	"financas": "Central de Ajuda do Asaas (https://central.ajuda.asaas.com) ou chat na plataforma",
 }
 
 const systemPrompt = `Você é o AgroMe, um atendente que tira dúvidas de clientes.

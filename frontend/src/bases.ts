@@ -45,4 +45,17 @@ export const bases: Base[] = [
       'Posso mudar a data de vencimento?',
     ],
   },
+  {
+    id: 'financas',
+    label: 'Finanças',
+    company: 'Asaas (dados públicos da Central de Ajuda)',
+    suggestions: [
+      'Qual é o prazo de compensação do boleto?',
+      'Quantos Pix gratuitos posso receber por mês?',
+      'Qual o prazo para contestar um chargeback?',
+      'O que preciso para antecipar um boleto?',
+      'Preciso de nota fiscal para negativar no Serasa?',
+      'Por que meu saldo ficou negativo?',
+    ],
+  },
 ]
