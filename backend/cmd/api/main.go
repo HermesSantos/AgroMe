@@ -36,9 +36,15 @@ Regras:
 - Se os trechos não trouxerem a resposta, responda exatamente: NAO_SEI
 - Nunca invente valores, prazos ou regras.`
 
+type historyMsg struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
 type chatRequest struct {
-	Base     string `json:"base"`
-	Question string `json:"question"`
+	Base     string       `json:"base"`
+	Question string       `json:"question"`
+	History  []historyMsg `json:"history,omitempty"`
 }
 
 type source struct {
@@ -105,7 +111,20 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	emb, err := s.ai.Embed(ctx, []string{req.Question})
+	// Keep only the last 6 messages of history and enrich short follow-up queries for retrieval.
+	history := req.History
+	if len(history) > 6 {
+		history = history[len(history)-6:]
+	}
+	searchQuery := req.Question
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role == "user" && strings.TrimSpace(history[i].Content) != "" {
+			searchQuery = history[i].Content + " " + req.Question
+			break
+		}
+	}
+
+	emb, err := s.ai.Embed(ctx, []string{searchQuery})
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -125,7 +144,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	answer, err := s.ai.Chat(ctx, systemPrompt, buildPrompt(req.Question, chunks))
+	answer, err := s.ai.Chat(ctx, systemPrompt, buildPrompt(req.Question, chunks, history))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -145,13 +164,24 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, chatResponse{Answer: answer, Sources: sources})
 }
 
-func buildPrompt(question string, chunks []store.Chunk) string {
+func buildPrompt(question string, chunks []store.Chunk, history []historyMsg) string {
 	var b strings.Builder
 	b.WriteString("Trechos da base de conhecimento:\n\n")
 	for i, c := range chunks {
 		fmt.Fprintf(&b, "[%d] %s\n%s\n\n", i+1, c.Title, c.Content)
 	}
-	b.WriteString("Pergunta do cliente: " + question)
+	if len(history) > 0 {
+		b.WriteString("Histórico recente da conversa:\n")
+		for _, m := range history {
+			label := "Cliente"
+			if m.Role == "assistant" {
+				label = "Assistente"
+			}
+			fmt.Fprintf(&b, "%s: %s\n", label, m.Content)
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("Pergunta atual do cliente: " + question)
 	return b.String()
 }
 

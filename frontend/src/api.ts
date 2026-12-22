@@ -8,11 +8,20 @@ export interface ChatResponse {
   sources: Source[]
 }
 
-export async function ask(base: string, question: string): Promise<ChatResponse> {
+export interface HistoryMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export async function ask(
+  base: string,
+  question: string,
+  history: HistoryMessage[] = [],
+): Promise<ChatResponse> {
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ base, question }),
+    body: JSON.stringify({ base, question, history }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {

@@ -27,12 +27,16 @@ function selectBase(id: string) {
 async function send(text = question.value) {
   const q = text.trim()
   if (!q || loading.value) return
+  const history = messages.value
+    .filter((m): m is Message & { role: 'user' | 'assistant' } => m.role !== 'error')
+    .slice(-6)
+    .map((m) => ({ role: m.role, content: m.text }))
   question.value = ''
   messages.value.push({ role: 'user', text: q })
   loading.value = true
   scrollDown()
   try {
-    const res = await ask(baseId.value, q)
+    const res = await ask(baseId.value, q, history)
     // The API appends a "Fontes:" line for plain clients; here sources get their own box.
     const answer = res.answer.split('\n\nFontes:')[0]
     messages.value.push({ role: 'assistant', text: answer, sources: res.sources })
