@@ -23,9 +23,7 @@ Abra http://localhost:8080. Na subida, o serviço `ingest` indexa as 3 bases (ce
 docker compose up -d db                                   # só o Postgres + pgvector
 cd backend
 export OPENAI_API_KEY=sk-...
-go run ./cmd/ingest -dir ../docs/agro
-go run ./cmd/ingest -dir ../docs/lojista
-go run ./cmd/ingest -dir ../docs/cobrança
+go run ./cmd/ingest -root ../docs                         # uma base por pasta
 go run ./cmd/api                                          # API em :8080
 cd ../frontend && npm install && npm run dev              # front em :5173 (proxy /api -> :8080)
 ```
@@ -56,7 +54,7 @@ Trocar a empresa é só rodar a ingestão de outra pasta, sem mudar código:
 go run ./cmd/ingest -dir ../docs/minha-empresa
 ```
 
-A ingestão substitui a base inteira numa transação, então pode ser rodada quantas vezes quiser. No Compose, toda pasta em `docs/` é ingerida automaticamente na subida. A nova base aparece sozinha no front: as abas e as perguntas sugeridas vêm do banco, não do código.
+A ingestão substitui a base inteira numa transação, então pode ser rodada quantas vezes quiser. No Compose, toda pasta em `docs/` é ingerida automaticamente na subida (`ingest -root /docs`), e bases cuja pasta saiu de `docs/` são apagadas do banco. A lista de bases no front sempre reflete o que está em `docs/`: as abas e as perguntas sugeridas vêm do banco, não do código.
 
 Para personalizar a aba, crie um `base.json` na pasta (opcional):
 
@@ -69,7 +67,7 @@ Para personalizar a aba, crie um `base.json` na pasta (opcional):
 }
 ```
 
-Sem `base.json`, a aba usa o nome da pasta e as sugestões são os títulos dos 6 primeiros documentos. Para trocar a base, use `make reset`.
+Sem `base.json`, a aba usa o nome da pasta e as sugestões são os títulos dos 6 primeiros documentos. Para trocar a base, troque as pastas em `docs/` e rode `make reindex` (ou `make up`).
 
 ## Arquitetura em 5 linhas
 

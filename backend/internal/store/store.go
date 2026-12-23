@@ -112,6 +112,23 @@ func (s *Store) ReplaceBase(ctx context.Context, info BaseInfo, chunks []Chunk) 
 	return tx.Commit(ctx)
 }
 
+// KeepOnlyBases deletes every base, and its chunks, whose id is not in ids.
+func (s *Store) KeepOnlyBases(ctx context.Context, ids []string) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `DELETE FROM chunks WHERE NOT (base = ANY($1))`, ids); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM bases WHERE NOT (id = ANY($1))`, ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // GetBase returns the metadata of a base. found is false when the base was never ingested.
 func (s *Store) GetBase(ctx context.Context, id string) (info BaseInfo, found bool, err error) {
 	var suggestions []byte

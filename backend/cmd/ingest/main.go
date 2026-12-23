@@ -4,7 +4,11 @@
 // An optional base.json in the folder sets the label, company, support channel and
 // suggested questions shown in the UI. Without it, sensible defaults are used.
 //
+// With -root, every subfolder becomes a base and bases whose folder no longer exists
+// are deleted, so the database mirrors the root folder.
+//
 //	go run ./cmd/ingest -dir ../docs/agro
+//	go run ./cmd/ingest -root ../docs
 package main
 
 import (
@@ -29,47 +33,20 @@ const defaultChannel = "canal oficial de atendimento da empresa"
 
 func main() {
 	dir := flag.String("dir", "", "pasta com os arquivos .md (ex.: ../docs/agro)")
+	root := flag.String("root", "", "pasta com uma subpasta por base (ex.: ../docs)")
 	base := flag.String("base", "", "nome da base (padrão: nome da pasta sem acentos)")
 	flag.Parse()
-	if *dir == "" {
-		log.Fatal("uso: ingest -dir ../docs/agro")
-	}
-	if *base == "" {
-		*base = BaseName(*dir)
+	if (*dir == "") == (*root == "") {
+		log.Fatal("uso: ingest -dir ../docs/agro  ou  ingest -root ../docs")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-
-	chunks, err := readDocs(*dir)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if len(chunks) == 0 {
-		log.Fatalf("nenhum arquivo .md em %s", *dir)
-	}
-
-	info, err := readBaseInfo(*dir, *base, chunks)
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	ai, err := openai.NewFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}
-	texts := make([]string, len(chunks))
-	for i, c := range chunks {
-		texts[i] = c.Title + "\n" + c.Content
-	}
-	embeddings, err := ai.Embed(ctx, texts)
-	if err != nil {
-		log.Fatal(err)
-	}
-	for i := range chunks {
-		chunks[i].Embedding = embeddings[i]
-	}
-
 	db, err := store.New(ctx, dbURL())
 	if err != nil {
 		log.Fatal(err)
@@ -78,10 +55,84 @@ func main() {
 	if err := db.EnsureSchema(ctx); err != nil {
 		log.Fatal(err)
 	}
-	if err := db.ReplaceBase(ctx, info, chunks); err != nil {
+
+	if *dir != "" {
+		id := *base
+		if id == "" {
+			id = BaseName(*dir)
+		}
+		if err := ingestDir(ctx, ai, db, *dir, id); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	dirs, err := subdirs(*root)
+	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("base %q (%s): %d trechos ingeridos de %s\n", info.ID, info.Label, len(chunks), *dir)
+	if len(dirs) == 0 {
+		log.Fatalf("nenhuma pasta de base em %s", *root)
+	}
+	var ids []string
+	for _, d := range dirs {
+		id := BaseName(d)
+		if err := ingestDir(ctx, ai, db, d, id); err != nil {
+			log.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if err := db.KeepOnlyBases(ctx, ids); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("bases ativas: %s\n", strings.Join(ids, ", "))
+}
+
+func ingestDir(ctx context.Context, ai *openai.Client, db *store.Store, dir, id string) error {
+	chunks, err := readDocs(dir)
+	if err != nil {
+		return err
+	}
+	if len(chunks) == 0 {
+		return fmt.Errorf("nenhum arquivo .md em %s", dir)
+	}
+
+	info, err := readBaseInfo(dir, id, chunks)
+	if err != nil {
+		return err
+	}
+
+	texts := make([]string, len(chunks))
+	for i, c := range chunks {
+		texts[i] = c.Title + "\n" + c.Content
+	}
+	embeddings, err := ai.Embed(ctx, texts)
+	if err != nil {
+		return err
+	}
+	for i := range chunks {
+		chunks[i].Embedding = embeddings[i]
+	}
+
+	if err := db.ReplaceBase(ctx, info, chunks); err != nil {
+		return err
+	}
+	fmt.Printf("base %q (%s): %d trechos ingeridos de %s\n", info.ID, info.Label, len(chunks), dir)
+	return nil
+}
+
+func subdirs(root string) ([]string, error) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			dirs = append(dirs, filepath.Join(root, e.Name()))
+		}
+	}
+	return dirs, nil
 }
 
 // readBaseInfo reads base.json from the folder. Missing fields get defaults: the folder

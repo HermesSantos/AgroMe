@@ -34,6 +34,12 @@ function selectBase(id: string) {
   question.value = ''
 }
 
+function clearChat() {
+  if (loading.value) return
+  messages.value = []
+  question.value = ''
+}
+
 async function send(text = question.value) {
   const q = text.trim()
   if (!q || loading.value || !baseId.value) return
@@ -47,7 +53,6 @@ async function send(text = question.value) {
   scrollDown()
   try {
     const res = await ask(baseId.value, q, history)
-    // The API appends a "Fontes:" line for plain clients; here sources get their own box.
     const answer = res.answer.split('\n\nFontes:')[0]
     messages.value.push({ role: 'assistant', text: answer, sources: res.sources })
   } catch (e) {
@@ -71,73 +76,149 @@ async function scrollDown() {
 </script>
 
 <template>
-  <div class="app">
-    <header>
-      <div>
-        <h1>Contexta</h1>
-        <p class="subtitle">{{ base?.company }}</p>
-      </div>
-      <span class="badge">protótipo com dados públicos</span>
-    </header>
-
-    <nav class="tabs">
-      <button
-        v-for="b in bases"
-        :key="b.id"
-        :class="{ active: b.id === baseId }"
-        :disabled="loading"
-        @click="selectBase(b.id)"
-      >
-        {{ b.label }}
-      </button>
-    </nav>
-
-    <main ref="listEl" class="messages">
-      <div v-if="messages.length === 0" class="empty">
-        <p>
-          {{
-            bases.length
-              ? 'Pergunte algo ou escolha uma sugestão:'
-              : loadError || 'Nenhuma base encontrada. Coloque uma pasta em docs/ e rode make reset.'
-          }}
-        </p>
-        <div class="suggestions">
-          <button v-for="s in base?.suggestions || []" :key="s" @click="send(s)">{{ s }}</button>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1>Contexta</h1>
+          <span class="brand-tag">Assistente RAG</span>
         </div>
       </div>
 
-      <div v-for="(m, i) in messages" :key="i" :class="['msg', m.role]">
-        <p>{{ m.text }}</p>
-        <div v-if="m.sources?.length" class="sources">
-          <strong>Fontes</strong>
-          <ul>
-            <li v-for="s in m.sources" :key="s.title">
-              {{ s.title }}
-              <span>
-                —
-                <a
-                  v-if="parseSource(s.source).url"
-                  :href="parseSource(s.source).url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >{{ parseSource(s.source).label }}</a>
-                <template v-else>{{ s.source }}</template>
-              </span>
-            </li>
-          </ul>
-        </div>
+      <div class="sidebar-section">
+        <span class="section-label">Bases de conhecimento</span>
+        <nav class="base-list">
+          <button
+            v-for="b in bases"
+            :key="b.id"
+            :class="['base-item', { active: b.id === baseId }]"
+            :disabled="loading"
+            @click="selectBase(b.id)"
+          >
+            <span class="base-dot" />
+            <span class="base-name">{{ b.label }}</span>
+          </button>
+        </nav>
       </div>
 
-      <div v-if="loading" class="msg assistant typing">Consultando a base…</div>
-    </main>
+      <div class="sidebar-footer">
+        <span class="badge">Protótipo com dados públicos</span>
+      </div>
+    </aside>
 
-    <div v-if="messages.length > 0" class="chips">
-      <button v-for="s in base?.suggestions || []" :key="s" :disabled="loading" @click="send(s)">{{ s }}</button>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-info">
+          <h2>{{ base?.label || 'Selecione uma base' }}</h2>
+          <p v-if="base?.company" class="subtitle">{{ base.company }}</p>
+        </div>
+        <button
+          v-if="messages.length > 0"
+          class="clear-btn"
+          :disabled="loading"
+          @click="clearChat"
+        >
+          Nova conversa
+        </button>
+      </header>
+
+      <main ref="listEl" class="messages">
+        <div v-if="messages.length === 0" class="empty">
+          <div class="empty-hero">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </div>
+            <h3>Como posso ajudar?</h3>
+            <p>
+              {{
+                bases.length
+                  ? `Pergunte sobre ${base?.label} ou escolha uma sugestão abaixo.`
+                  : loadError || 'Nenhuma base encontrada. Coloque uma pasta em docs/ e rode make reset.'
+              }}
+            </p>
+          </div>
+
+          <div v-if="base?.suggestions?.length" class="suggestions">
+            <button v-for="s in base.suggestions" :key="s" @click="send(s)">
+              <span>{{ s }}</span>
+              <svg class="arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="thread">
+          <div v-for="(m, i) in messages" :key="i" :class="['msg', m.role]">
+            <div v-if="m.role === 'assistant'" class="avatar" aria-hidden="true">C</div>
+            <div class="bubble">
+              <p>{{ m.text }}</p>
+              <div v-if="m.sources?.length" class="sources">
+                <strong>Fontes</strong>
+                <ul>
+                  <li v-for="s in m.sources" :key="s.title">
+                    <span class="source-title">{{ s.title }}</span>
+                    <span class="source-sep"> — </span>
+                    <a
+                      v-if="parseSource(s.source).url"
+                      :href="parseSource(s.source).url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >{{ parseSource(s.source).label }}</a>
+                    <span v-else class="source-text">{{ s.source }}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="loading" class="msg assistant">
+            <div class="avatar" aria-hidden="true">C</div>
+            <div class="bubble typing">
+              <span class="dot" />
+              <span class="dot" />
+              <span class="dot" />
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <div class="composer-wrap">
+        <div v-if="messages.length > 0 && base?.suggestions?.length" class="chips">
+          <button v-for="s in base.suggestions" :key="s" :disabled="loading" @click="send(s)">
+            {{ s }}
+          </button>
+        </div>
+
+        <form class="composer" @submit.prevent="send()">
+          <input
+            v-model="question"
+            :disabled="loading || !bases.length"
+            placeholder="Digite sua dúvida…"
+            autofocus
+          />
+          <button
+            type="submit"
+            class="send-btn"
+            :disabled="loading || !question.trim() || !bases.length"
+            aria-label="Enviar"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+        </form>
+      </div>
     </div>
-
-    <form class="composer" @submit.prevent="send()">
-      <input v-model="question" :disabled="loading || !bases.length" placeholder="Digite sua dúvida…" autofocus />
-      <button type="submit" :disabled="loading || !question.trim() || !bases.length">Enviar</button>
-    </form>
   </div>
 </template>
